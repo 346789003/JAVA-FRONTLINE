@@ -1,11 +1,19 @@
 (()=>{
 'use strict';
+const bootMenu=document.getElementById('boot');
+const startButton=document.getElementById('start');
+const introDesc=document.querySelector('.intro .desc');
+startButton.addEventListener('click',()=>{
+  if(!window.__warJavaEngineReady){introDesc.textContent='Mesin 3D belum siap. Periksa koneksi internet lalu muat ulang halaman.';return;}
+  window.__warJavaStart=true;
+  bootMenu.style.display='none';
+});
 const toast=document.getElementById('toast'),scoreEl=document.getElementById('score'),statusEl=document.getElementById('status');
 const say=s=>toast.textContent=s;
 if(!window.THREE){say('Three.js gagal dimuat. Periksa koneksi internet.');return;}
 const THREE=window.THREE,scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab8b2);scene.fog=new THREE.Fog(0x9ab8b2,65,210);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,350);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});window.__warJavaEngineReady=true;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f3ff,0x3e5037,2.1));
 const sun=new THREE.DirectionalLight(0xffedc9,2.1);sun.position.set(-45,75,30);scene.add(sun);
 const material=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
@@ -37,13 +45,13 @@ const emitterLight=new THREE.Mesh(new THREE.BoxGeometry(.09,.05,.08),glow);emitt
 const targets=[];const targetMat=material(0xf0c84b,.35),ringMat=new THREE.MeshBasicMaterial({color:0x5fe8ff,wireframe:true});
 function spawnTarget(){const g=new THREE.Group();const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.65,1),targetMat);g.add(core);const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.055,8,24),ringMat);ring.rotation.x=Math.PI/2;g.add(ring);for(let k=0;k<3;k++){const bar=new THREE.Mesh(new THREE.BoxGeometry(1.9,.07,.09),dark);bar.rotation.y=k*Math.PI/3;g.add(bar)}g.position.set((Math.random()-.5)*95,6+Math.random()*8,(Math.random()-.5)*120-10);scene.add(g);targets.push({mesh:g,active:true,phase:Math.random()*8})}
 for(let i=0;i<12;i++)spawnTarget();
-let started=false,score=0,yaw=0,pitch=0,keys={},stick={x:0,y:0},stickOn=false,last=performance.now(),touchLook=null,third=false;
+let started=!!window.__warJavaStart,score=0,yaw=0,pitch=0,keys={},stick={x:0,y:0},stickOn=false,last=performance.now(),touchLook=null,third=false;
 const ray=new THREE.Raycaster();const forward=new THREE.Vector3();
 function updateScore(){scoreEl.textContent='TARGET '+score+' / 12';if(score>=12){statusEl.textContent='MISI SELESAI';say('Semua drone latihan berhasil ditandai!')}else statusEl.textContent='AKTIF'}
 function fire(){if(!started)return;ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(targets.filter(t=>t.active).map(t=>t.mesh),true);if(hits.length&&hits[0].distance<100){let obj=hits[0].object;while(obj.parent&&!targets.some(t=>t.mesh===obj))obj=obj.parent;const t=targets.find(t=>t.mesh===obj);if(t&&t.active){t.active=false;t.mesh.visible=false;score++;updateScore();say('Pulse mengenai drone target!');const flash=new THREE.PointLight(0x69eaff,3,9);flash.position.copy(t.mesh.position);scene.add(flash);setTimeout(()=>scene.remove(flash),180);if(score===12)say('MISI SELESAI • SEKTOR LATIHAN TUNTAS');return}}say('Belum mengenai target — arahkan crosshair ke drone')}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});renderer.domElement.addEventListener('click',()=>{if(started&&!('ontouchstart'in window)&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();else if(started&&document.pointerLockElement===renderer.domElement)fire()});
 document.getElementById('reload').onclick=()=>{for(const t of targets){t.active=true;t.mesh.visible=true}score=0;updateScore();say('Arena latihan direset')};
-document.getElementById('start').addEventListener('click',async()=>{if(started)return;started=true;document.getElementById('boot').style.display='none';say('Misi dimulai • tandai 12 drone');try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.()});
+if(started){say('Misi dimulai • tandai 12 drone');}
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='v'&&started){third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Kamera orang ketiga':'Kamera FPS')}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.getElementById('view').addEventListener('click',()=>{third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Tampilan karakter 3D orang ketiga':'Kembali ke mode FPS')});
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.002))}});
