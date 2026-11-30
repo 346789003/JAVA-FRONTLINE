@@ -3,10 +3,12 @@
 const bootMenu=document.getElementById('boot');
 const startButton=document.getElementById('start');
 const introDesc=document.querySelector('.intro .desc');
-startButton.addEventListener('click',()=>{
+startButton.addEventListener('click',async()=>{
   if(!window.__warJavaEngineReady){introDesc.textContent='Mesin 3D belum siap. Periksa koneksi internet lalu muat ulang halaman.';return;}
   window.__warJavaStart=true;
   bootMenu.style.display='none';
+  try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.('landscape')}catch(e){}
+  if(matchMedia('(pointer:fine)').matches)document.querySelector('canvas')?.requestPointerLock?.();
 });
 const toast=document.getElementById('toast'),scoreEl=document.getElementById('score'),statusEl=document.getElementById('status');
 const say=s=>toast.textContent=s;
