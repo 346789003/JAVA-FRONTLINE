@@ -27,7 +27,15 @@ const sea=new THREE.Mesh(new THREE.PlaneGeometry(800,800),material(0x477f89));se
 function addTree(x,z,s){const y=heightAt(x,z),tr=new THREE.Mesh(new THREE.CylinderGeometry(.2*s,.35*s,2.8*s,7),bark);tr.position.set(x,y+1.4*s,z);scene.add(tr);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.9*s,1),leaf);crown.position.set(x,y+3.5*s,z);scene.add(crown)}
 for(let i=0;i<180;i++){const x=(Math.random()-.5)*220,z=(Math.random()-.5)*220;if(Math.abs(x)<13&&Math.abs(z)<35)continue;addTree(x,z,.65+Math.random()*.85)}
 function addHouse(x,z){const y=heightAt(x,z),base=new THREE.Mesh(new THREE.BoxGeometry(6,3.5,5),wall);base.position.set(x,y+1.75,z);scene.add(base);const top=new THREE.Mesh(new THREE.ConeGeometry(4.8,2.6,4),roof);top.position.set(x,y+4.7,z);top.rotation.y=Math.PI/4;scene.add(top)}
-for(let i=0;i<12;i++)addHouse((Math.random()-.5)*100,(Math.random()-.5)*95);
+// Permukiman desa dibuat lebih rapat dalam beberapa kelompok di sekitar jalan.
+for(let cluster=0;cluster<5;cluster++){
+ const cx=[-48,48,-42,42,0][cluster],cz=[-48,-48,35,35,-72][cluster];
+ for(let i=0;i<16;i++){
+  const x=cx+(Math.random()-.5)*25,z=cz+(Math.random()-.5)*24;
+  if(Math.abs(x)<9&&Math.abs(z)<28)continue;
+  addHouse(x,z);
+ }
+}
 const path=new THREE.Mesh(new THREE.BoxGeometry(4,.12,150),road);path.position.set(0,1,-8);path.rotation.y=.2;scene.add(path);
 const avatar=new THREE.Group();const uniform=material(0x435747),dark=material(0x26352d),skin=material(0xb98768),boots=material(0x242923);
 function part(g,geom,mat,x,y,z){const m=new THREE.Mesh(geom,mat);m.position.set(x,y,z);g.add(m);return m}
@@ -54,10 +62,10 @@ function fire(){if(!started)return;ray.setFromCamera(new THREE.Vector2(0,0),came
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});renderer.domElement.addEventListener('click',()=>{if(started&&!('ontouchstart'in window)&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();else if(started&&document.pointerLockElement===renderer.domElement)fire()});
 document.getElementById('reload').onclick=()=>{for(const t of targets){t.active=true;t.mesh.visible=true}score=0;updateScore();say('Arena latihan direset')};
 if(started){say('Misi dimulai • tandai 12 drone');}
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='v'&&started){third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Kamera orang ketiga':'Kamera FPS')}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='v'&&started){third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Kamera orang ketiga':'Kamera FPS')}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.getElementById('view').addEventListener('click',()=>{third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Tampilan karakter 3D orang ketiga':'Kembali ke mode FPS')});
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.002))}});
-renderer.domElement.addEventListener('pointerdown',e=>{if(!started||matchMedia('(pointer:fine)').matches)return;touchLook={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(!started||matchMedia('(pointer:fine)').matches)return;touchLook={x:e.clientX,y:e.clientY};try{renderer.domElement.setPointerCapture(e.pointerId)}catch(err){}});
 addEventListener('pointermove',e=>{if(!touchLook||!started)return;const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;touchLook={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*.004))});
 addEventListener('pointerup',()=>touchLook=null);addEventListener('pointercancel',()=>touchLook=null);
 const stickEl=document.getElementById('stick'),nub=document.getElementById('nub');
@@ -65,7 +73,7 @@ stickEl.addEventListener('pointerdown',e=>{stickOn=true;stickEl.setPointerCaptur
 stickEl.addEventListener('pointermove',e=>{if(!stickOn)return;const r=stickEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy),k=Math.min(1,44/(d||1));stick.x=dx*k/44;stick.y=dy*k/44;nub.style.transform='translate('+stick.x*38+'px,'+stick.y*38+'px)'});
 function releaseStick(){stickOn=false;stick.x=stick.y=0;nub.style.transform=''}stickEl.addEventListener('pointerup',releaseStick);stickEl.addEventListener('pointercancel',releaseStick);
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.04,(now-last)/1000||.016);last=now;for(const t of targets)if(t.active){t.mesh.position.y+=Math.sin(now*.0017+t.phase)*.004;t.mesh.rotation.y+=dt*.5}
-if(started){let f=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-stick.y,side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+stick.x;const v=new THREE.Vector3(side,0,f);if(v.length()>1)v.normalize();v.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=third?10:9;avatar.position.x+=v.x*dt*speed;avatar.position.z+=v.z*dt*speed;avatar.position.x=THREE.MathUtils.clamp(avatar.position.x,-112,112);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z,-112,112);avatar.position.y=heightAt(avatar.position.x,avatar.position.z);if(v.length()>.04)avatar.rotation.y=Math.atan2(v.x,v.z);
+if(started){if(keys.q)yaw+=dt*1.8;if(keys.e)yaw-=dt*1.8;let f=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-stick.y,side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+stick.x;const v=new THREE.Vector3(side,0,f);if(v.length()>1)v.normalize();v.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const speed=third?10:9;avatar.position.x+=v.x*dt*speed;avatar.position.z+=v.z*dt*speed;avatar.position.x=THREE.MathUtils.clamp(avatar.position.x,-112,112);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z,-112,112);avatar.position.y=heightAt(avatar.position.x,avatar.position.z);if(v.length()>.04)avatar.rotation.y=Math.atan2(v.x,v.z);
 const eye=new THREE.Vector3(avatar.position.x,avatar.position.y+(third?2.7:2.15),avatar.position.z);const dir=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
 if(third){camera.position.copy(eye).addScaledVector(dir,-5);camera.lookAt(eye.clone().addScaledVector(dir,8))}else{camera.position.copy(eye);camera.rotation.set(pitch,yaw,0,'YXZ')}
 }
