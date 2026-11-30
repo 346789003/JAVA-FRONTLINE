@@ -1,8 +1,8 @@
-# WAR JAVA — JAVA FRONTLINE v1.1
+# WAR JAVA — JAVA FRONTLINE v1.1.1
 
 Browser-based 3D arcade FPS prototype inspired by the landscapes of Pulau Jawa.
 
-## Version 1.1
+## Version 1.1.1
 - First-person camera and optional third-person character view.
 - Stylized 3D player character and visible first-person blaster.
 - Twelve floating training drone targets with score tracking.
