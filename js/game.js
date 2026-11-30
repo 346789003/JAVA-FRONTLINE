@@ -15,7 +15,7 @@ const say=s=>toast.textContent=s;
 if(!window.THREE){say('Three.js gagal dimuat. Periksa koneksi internet.');return;}
 const THREE=window.THREE,scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab8b2);scene.fog=new THREE.Fog(0x9ab8b2,65,210);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.08,350);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});window.__warJavaEngineReady=true;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(err){introDesc.textContent='Perangkat atau browser tidak mendukung WebGL. Coba browser terbaru dengan akselerasi grafis aktif.';say('Gagal membuat mesin 3D (WebGL).');return;}window.__warJavaEngineReady=true;renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.domElement.id='game-canvas';renderer.domElement.setAttribute('aria-label','Tampilan arena 3D WAR JAVA');document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f3ff,0x3e5037,2.1));
 const sun=new THREE.DirectionalLight(0xffedc9,2.1);sun.position.set(-45,75,30);scene.add(sun);
 const material=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
@@ -60,10 +60,10 @@ const ray=new THREE.Raycaster();const forward=new THREE.Vector3();
 function updateScore(){scoreEl.textContent='TARGET '+score+' / 12';if(score>=12){statusEl.textContent='MISI SELESAI';say('Semua drone latihan berhasil ditandai!')}else statusEl.textContent='AKTIF'}
 function fire(){if(!started)return;ray.setFromCamera(new THREE.Vector2(0,0),camera);const hits=ray.intersectObjects(targets.filter(t=>t.active).map(t=>t.mesh),true);if(hits.length&&hits[0].distance<100){let obj=hits[0].object;while(obj.parent&&!targets.some(t=>t.mesh===obj))obj=obj.parent;const t=targets.find(t=>t.mesh===obj);if(t&&t.active){t.active=false;t.mesh.visible=false;score++;updateScore();say('Pulse mengenai drone target!');const flash=new THREE.PointLight(0x69eaff,3,9);flash.position.copy(t.mesh.position);scene.add(flash);setTimeout(()=>scene.remove(flash),180);if(score===12)say('MISI SELESAI • SEKTOR LATIHAN TUNTAS');return}}say('Belum mengenai target — arahkan crosshair ke drone')}
 document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();fire()});renderer.domElement.addEventListener('click',()=>{if(started&&!('ontouchstart'in window)&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();else if(started&&document.pointerLockElement===renderer.domElement)fire()});
-document.getElementById('reload').onclick=()=>{for(const t of targets){t.active=true;t.mesh.visible=true}score=0;updateScore();say('Arena latihan direset')};
+function resetTargets(){for(const t of targets){t.active=true;t.mesh.visible=true}score=0;updateScore();say('Arena latihan direset')}document.getElementById('reload').addEventListener('click',resetTargets);
 if(started){say('Misi dimulai • tandai 12 drone');}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e',' '].includes(k))e.preventDefault();keys[k]=true;if(k==='v'&&started){third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Kamera orang ketiga':'Kamera FPS')}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-document.getElementById('view').addEventListener('click',()=>{third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Tampilan karakter 3D orang ketiga':'Kembali ke mode FPS')});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','e',' ','r'].includes(k))e.preventDefault();keys[k]=true;if(k===' '&&!e.repeat)fire();if(k==='r'&&!e.repeat&&started)resetTargets();if(k==='v'&&!e.repeat&&started)toggleView()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('blur',()=>{keys={};touchLook=null;releaseStick();});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};touchLook=null;releaseStick();}});
+function toggleView(){third=!third;avatar.visible=third;hands.visible=!third;camera.fov=third?68:76;camera.updateProjectionMatrix();say(third?'Tampilan karakter 3D orang ketiga':'Kembali ke mode FPS')}document.getElementById('view').addEventListener('click',toggleView);
 addEventListener('mousemove',e=>{if(!started)return;if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0025;pitch=Math.max(-1.1,Math.min(1.1,pitch-e.movementY*.002))}});
 renderer.domElement.addEventListener('pointerdown',e=>{if(!started||matchMedia('(pointer:fine)').matches)return;touchLook={x:e.clientX,y:e.clientY};try{renderer.domElement.setPointerCapture(e.pointerId)}catch(err){}});
 addEventListener('pointermove',e=>{if(!touchLook||!started)return;const dx=e.clientX-touchLook.x,dy=e.clientY-touchLook.y;touchLook={x:e.clientX,y:e.clientY};yaw-=dx*.004;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*.004))});
@@ -79,6 +79,6 @@ if(third){camera.position.copy(eye).addScaledVector(dir,-5);camera.lookAt(eye.cl
 }
 renderer.render(scene,camera)}
 requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5))});
+function resizeGame(){const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));}addEventListener('resize',resizeGame,{passive:true});addEventListener('orientationchange',()=>setTimeout(resizeGame,120),{passive:true});
 updateScore();
 })();
